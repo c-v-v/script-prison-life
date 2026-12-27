@@ -36,6 +36,14 @@ local Speed = {
     default = 16,
 }
 
+local FreeCam = {
+    enabled     = false,
+    speed       = 60,
+    sensitivity = 0.25,
+    yaw         = 0,
+    pitch       = 0,
+    camCFrame   = nil,
+}
 -- ========== ЦВЕТА КОМАНД ==========
 local TEAM_COLORS = {
     ["Criminals"] = BrickColor.new("Really red").Color,
@@ -484,6 +492,53 @@ local function buildMenu()
         wsLabel.Text = "WS: " .. Speed.value
     end)
 
+    local function setFreeCam(state)
+        FreeCam.enabled = state
+        local cam = workspace.CurrentCamera
+        local char = LocalPlayer.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+        if state then
+            if not cam then return end
+            FreeCam.camCFrame = cam.CFrame
+            local rx, ry, _ = cam.CFrame:ToEulerAnglesYXZ()
+            FreeCam.pitch = math.deg(rx)
+            FreeCam.yaw   = math.deg(ry)
+
+            cam.CameraType = Enum.CameraType.Scriptable
+            if hum then
+                hum.WalkSpeed = 0
+                hum.JumpPower = 0
+            end
+        else
+            UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+            if cam then
+                cam.CameraType = Enum.CameraType.Custom
+                if hum then
+                    cam.CameraSubject = hum
+                end
+            end
+            if hum then
+                hum.WalkSpeed = Speed.enabled and Speed.value or Speed.default
+                hum.JumpPower = 50
+            end
+        end
+    end
+
+    local fcBtn = makeButton(248, "FreeCam: OFF")
+    fcBtn.MouseButton1Click:Connect(function()
+        -- Если был включен Fly, лучше выключить его, чтобы персонаж не улетел вслепую
+        if not FreeCam.enabled and Fly.enabled then
+            setFly(false)
+            flyBtn.Text = "Fly: OFF"
+            flyBtn.BackgroundColor3 = OFF_COLOR
+        end
+
+        setFreeCam(not FreeCam.enabled)
+        fcBtn.Text = "FreeCam: " .. (FreeCam.enabled and "ON" or "OFF")
+        fcBtn.BackgroundColor3 = FreeCam.enabled and ON_COLOR or OFF_COLOR
+    end)
+
     UserInputService.InputBegan:Connect(function(input, gameProcessed)
         if gameProcessed then return end
         if input.KeyCode == Enum.KeyCode.RightShift then
@@ -530,6 +585,42 @@ getgenv().ESP_Fly_Loop = RunService.Heartbeat:Connect(function(dt)
                 -- плавный разворот корпуса в сторону камеры
                 flyAlignOri.CFrame = cam.CFrame
             end
+        end
+    end
+
+        -- ---------- FREECAM ----------
+    if FreeCam.enabled then
+        local cam = workspace.CurrentCamera
+        if cam and FreeCam.camCFrame then
+            -- Поворот камеры при зажатой правой кнопке мыши
+            if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+                UserInputService.MouseBehavior = Enum.MouseBehavior.LockCurrentPosition
+                local delta = UserInputService:GetMouseDelta()
+                FreeCam.yaw   -= delta.X * FreeCam.sensitivity
+                FreeCam.pitch = math.clamp(FreeCam.pitch - delta.Y * FreeCam.sensitivity, -89, 89)
+            else
+                UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+            end
+
+            local rot = CFrame.fromEulerAnglesYXZ(math.rad(FreeCam.pitch), math.rad(FreeCam.yaw), 0)
+            local pos = FreeCam.camCFrame.Position
+
+            local move = Vector3.zero
+            if UserInputService:IsKeyDown(Enum.KeyCode.W)           then move += rot.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.S)           then move -= rot.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.D)           then move += rot.RightVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.A)           then move -= rot.RightVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.Space)       then move += Vector3.yAxis end
+            if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then move -= Vector3.yAxis end
+
+            -- Ускорение камеры при зажатом LeftShift
+            local mult = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) and 2.5 or 1
+            if move.Magnitude > 0 then
+                pos += move.Unit * (FreeCam.speed * mult * dt)
+            end
+
+            FreeCam.camCFrame = CFrame.new(pos) * rot
+            cam.CFrame = FreeCam.camCFrame
         end
     end
 
