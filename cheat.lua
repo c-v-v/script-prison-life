@@ -351,7 +351,7 @@ local function buildMenu()
 
     local frame = Instance.new("Frame")
     frame.Name                   = "Main"
-    frame.Size                   = UDim2.new(0, 220, 0, 330)
+    frame.Size                   = UDim2.new(0, 220, 0, 290)
     frame.Position               = UDim2.new(0, 20, 0.5, -75)
     frame.BackgroundColor3       = Color3.fromRGB(25, 25, 25)
     frame.BackgroundTransparency = 0.15
